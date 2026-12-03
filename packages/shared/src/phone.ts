@@ -12,6 +12,58 @@ export function normalizeBrazilPhoneToE164(input: string): string | null {
   return null;
 }
 
+function brazilNationalDigits(input: string): string | null {
+  let digits = input.replace(/\D/g, "");
+  if (!digits) return null;
+  digits = digits.replace(/^0+/, "");
+  if (digits.startsWith("55") && (digits.length === 12 || digits.length === 13)) {
+    return digits.slice(2);
+  }
+  if (digits.length === 10 || digits.length === 11) return digits;
+  return null;
+}
+
+function addBrazilMobileNinthDigit(national: string): string {
+  if (national.length === 10 && /[6-9]/.test(national[2] ?? "")) {
+    return `${national.slice(0, 2)}9${national.slice(2)}`;
+  }
+  return national;
+}
+
+/**
+ * Telefone brasileiro pronto para WhatsApp e para gravar no CRM.
+ * Aceita máscara, DDI 55, zero de tronco e celular antigo sem o nono dígito.
+ */
+export function canonicalBrazilWhatsappE164(input: string): string | null {
+  const national = brazilNationalDigits(input);
+  if (!national || !/^[1-9]\d{9,10}$/.test(national)) return null;
+  const withMobileDigit = addBrazilMobileNinthDigit(national);
+  if (!/^[1-9]\d{9,10}$/.test(withMobileDigit)) return null;
+  return `+55${withMobileDigit}`;
+}
+
+/** Formas E.164 do mesmo número, inclusive a versão histórica sem o nono dígito. */
+export function brazilPhoneE164Candidates(input: string): string[] {
+  const found = new Set<string>();
+  const addNational = (national: string) => {
+    if (!/^[1-9]\d{9,10}$/.test(national)) return;
+    found.add(`+55${national}`);
+  };
+
+  const canonical = canonicalBrazilWhatsappE164(input);
+  if (canonical) found.add(canonical);
+
+  const national = brazilNationalDigits(input);
+  if (!national) return [...found];
+  addNational(national);
+  if (national.length === 11 && national[2] === "9" && /[6-9]/.test(national[3] ?? "")) {
+    addNational(`${national.slice(0, 2)}${national.slice(3)}`);
+  } else if (national.length === 10 && /[6-9]/.test(national[2] ?? "")) {
+    addNational(`${national.slice(0, 2)}9${national.slice(2)}`);
+  }
+  return [...found];
+}
+
 export function isValidE164(phone: string): boolean {
   return /^\+[1-9]\d{6,14}$/.test(phone.trim());
 }

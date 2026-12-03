@@ -16,6 +16,7 @@ import { PaginationNav } from "@/components/pagination-nav";
 import { isInboxSearchQuery, isPhoneSearchQuery } from "@/lib/phone-search-query";
 import { formatAbsoluteShort, formatElapsedShort } from "@/lib/format-relative";
 import { INBOX_SELECT_CONVERSATION_EVENT } from "./inbox-conversation-pane";
+import { NewOutboundMessageButton, type OutboundMessageResult } from "./new-outbound-message";
 import {
   INBOX_SIDEBAR_CHANGED_EVENT,
   INBOX_SIDEBAR_ROW_CHANGED_EVENT,
@@ -1115,6 +1116,34 @@ export function InboxSidebar({
     };
   }, [ownerFlyoutTab, closeOwnerFlyout]);
 
+  const openSentConversation = (result: OutboundMessageResult) => {
+    const ownerForNav: InboxOwnerFilter =
+      liveOwnerFilter == null || liveOwnerFilter === currentUserId
+        ? liveOwnerFilter
+        : currentUserId;
+    invalidateInboxSidebarCache();
+    selectedIdRef.current = result.conversationId;
+    setOptimisticSelectedId(result.conversationId);
+    if (isInboxSearchQuery(qRef.current)) {
+      searchModeRef.current = false;
+      tabBeforeSearchRef.current = "leads";
+      qRef.current = "";
+      setQ("");
+    }
+    loadList("leads", 1, "push", null, false, ownerForNav);
+    window.dispatchEvent(new CustomEvent(INBOX_SELECT_CONVERSATION_EVENT, {
+      detail: {
+        conversationId: result.conversationId,
+        preview: {
+          name: result.displayName,
+          phone: result.phone,
+          company: null,
+          avatarUrl: null,
+        },
+      },
+    }));
+  };
+
   const flyoutTabLabel = ownerFlyoutTab
     ? INBOX_RAIL.find((item) => item.tab === ownerFlyoutTab)?.label ?? "Lista"
     : null;
@@ -1301,20 +1330,23 @@ export function InboxSidebar({
           })}
         </div>
         <div className="shrink-0 border-b border-[var(--vp-ink-line)] p-3 max-md:px-4 max-md:py-3">
-          <label htmlFor="inbox-search" className="flex min-h-10 items-center gap-2 rounded-full border border-[var(--vp-ink-line)] bg-[var(--vp-paper)] px-3 max-md:min-h-11">
-            <CrmIcon name="search" className="text-[17px] text-[var(--vp-ink-soft)]" />
-            <span className="sr-only">Buscar conversas</span>
-            <input
-              id="inbox-search"
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar conversa"
-              className="w-full border-0 bg-transparent text-[13px] outline-none placeholder:text-[var(--vp-ink-soft)] max-md:text-[15px]"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
+          <div className="flex items-center gap-2">
+            <label htmlFor="inbox-search" className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-[var(--vp-ink-line)] bg-[var(--vp-paper)] px-3 max-md:min-h-11">
+              <CrmIcon name="search" className="text-[17px] text-[var(--vp-ink-soft)]" />
+              <span className="sr-only">Buscar conversas</span>
+              <input
+                id="inbox-search"
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Buscar conversa"
+                className="w-full border-0 bg-transparent text-[13px] outline-none placeholder:text-[var(--vp-ink-soft)] max-md:text-[15px]"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+            <NewOutboundMessageButton onSent={openSentConversation} />
+          </div>
           <div role="tablist" aria-label="Filtro de leitura" className="mt-2 flex flex-wrap gap-1.5">
             <button
               type="button"
