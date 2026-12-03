@@ -28,7 +28,7 @@ async function authedCrm(): Promise<
 }
 
 function canManageTemplates(role: ProfileRole | null): boolean {
-  return role === "admin" || role === "gestao";
+  return role === "admin" || role === "comercial" || role === "gestao" || role === "operacao";
 }
 
 function mapTemplate(row: {

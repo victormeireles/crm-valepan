@@ -146,7 +146,7 @@ export function QuickRepliesManager({
         </form>
       ) : (
         <p className="rounded-[10px] border border-[var(--vp-ink-line)] bg-[var(--vp-paper-pure)] px-3 py-2.5 text-sm text-[var(--vp-ink-muted)]">
-          Só administração e gestão podem alterar as respostas. Você continua usando os atalhos no chat.
+          Seu perfil não pode alterar as respostas. Você continua usando os atalhos no chat.
         </p>
       )}
 
