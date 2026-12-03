@@ -199,21 +199,20 @@ export async function createLead(formData: FormData) {
     return { ok: true as const, id: existing.id };
   }
 
-  const { data: inserted, error } = await crm
-    .from("leads")
-    .insert({
-      phone_e164: normalized,
-      source,
-      status: "open",
-      owner_id: user.id,
-      client_category: clientCategory,
-    })
-    .select("id, contact_id")
-    .single();
+  const insertedId = crypto.randomUUID();
+  const { error } = await crm.from("leads").insert({
+    id: insertedId,
+    phone_e164: normalized,
+    source,
+    status: "open",
+    owner_id: user.id,
+    client_category: clientCategory,
+  });
 
-  if (error || !inserted) {
-    return { ok: false as const, error: error?.message ?? "Erro ao criar lead." };
+  if (error) {
+    return { ok: false as const, error: error.message };
   }
+  const inserted = { id: insertedId, contact_id: null as string | null };
 
   if (contactName) {
     let nextContactId = inserted.contact_id ?? null;
@@ -989,39 +988,32 @@ export async function updateLeadCategoryContactInfo(input: {
         client_category: input.clientCategory,
       };
 
-      let insertedLead: { id: string } | null = null;
-      const firstInsert = await crm
-        .from("leads")
-        .insert({
-          ...insertPayloadBase,
-          network_type: networkType,
-        })
-        .select("id")
-        .single();
+      const insertedLeadId = crypto.randomUUID();
+      const firstInsert = await crm.from("leads").insert({
+        id: insertedLeadId,
+        ...insertPayloadBase,
+        network_type: networkType,
+      });
 
       if (firstInsert.error && isMissingNetworkTypeError(firstInsert.error)) {
-        const fallbackInsert = await crm
-          .from("leads")
-          .insert(insertPayloadBase)
-          .select("id")
-          .single();
-        if (fallbackInsert.error || !fallbackInsert.data) {
+        const fallbackInsert = await crm.from("leads").insert({
+          id: insertedLeadId,
+          ...insertPayloadBase,
+        });
+        if (fallbackInsert.error) {
           return {
             ok: false as const,
-            error: fallbackInsert.error?.message ?? "Erro ao criar lead.",
+            error: fallbackInsert.error.message,
           };
         }
-        insertedLead = fallbackInsert.data;
-      } else if (firstInsert.error || !firstInsert.data) {
+      } else if (firstInsert.error) {
         return {
           ok: false as const,
-          error: firstInsert.error?.message ?? "Erro ao criar lead.",
+          error: firstInsert.error.message,
         };
-      } else {
-        insertedLead = firstInsert.data;
       }
 
-      leadId = insertedLead.id;
+      leadId = insertedLeadId;
     }
   }
 

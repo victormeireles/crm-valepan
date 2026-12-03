@@ -85,26 +85,34 @@ export async function startOutboundWhatsappMessage(input: { phone: string; messa
   let lead = preferPhone((visibleLeads ?? []) as LeadRow[], canonical);
   let createdLead = false;
   if (!lead) {
-    const { data: inserted, error: insertError } = await crm
-      .from("leads")
-      .insert({
-        phone_e164: canonical,
-        source: "manual",
-        status: "open",
-        owner_id: user.id,
-      })
-      .select("id, phone_e164, owner_id, excluded_from_pipeline_at, contact_id")
-      .single();
-    if (insertError || !inserted) {
+    // INSERT ... RETURNING avalia a policy de SELECT. Em crm.leads ela chama
+    // uma função STABLE que não enxerga a linha recém-inserida, então o
+    // vendedor leva RLS mesmo com owner_id = auth.uid(). Sem .select() o
+    // PostgREST faz INSERT puro (WITH CHECK) e a criação passa.
+    const leadId = crypto.randomUUID();
+    const { error: insertError } = await crm.from("leads").insert({
+      id: leadId,
+      phone_e164: canonical,
+      source: "manual",
+      status: "open",
+      owner_id: user.id,
+    });
+    if (insertError) {
       if (isUniqueViolation(insertError)) {
         return {
           ok: false as const,
           error: "Esse número já é um lead e está com outra pessoa.",
         };
       }
-      return { ok: false as const, error: insertError?.message ?? "Não foi possível criar o lead." };
+      return { ok: false as const, error: insertError.message };
     }
-    lead = inserted;
+    lead = {
+      id: leadId,
+      phone_e164: canonical,
+      owner_id: user.id,
+      excluded_from_pipeline_at: null,
+      contact_id: null,
+    };
     createdLead = true;
   }
 
