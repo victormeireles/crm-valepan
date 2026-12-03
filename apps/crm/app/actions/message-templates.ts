@@ -7,6 +7,7 @@ import {
   normalizeMessageTemplateTitle,
   type MessageTemplateDTO,
 } from "@/lib/inbox/quick-replies";
+import { writeMissError } from "@/lib/inbox/write-miss-error";
 import { createServerSupabaseClient, crmTables } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -185,7 +186,21 @@ export async function updateMessageTemplate(input: {
     }
     return { ok: false, error: error.message };
   }
-  if (!data) return { ok: false, error: "Resposta rápida não encontrada." };
+  if (!data) {
+    const { data: visible } = await auth.crm
+      .from("message_templates")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+    return {
+      ok: false,
+      error: writeMissError({
+        rowVisible: Boolean(visible),
+        notFound: "Resposta rápida não encontrada.",
+        denied: "Sem permissão para alterar esta resposta rápida.",
+      }),
+    };
+  }
 
   revalidateTemplateSurfaces();
   return { ok: true, template: mapTemplate(data) };
